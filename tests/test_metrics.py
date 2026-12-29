@@ -8,7 +8,7 @@ from fontTools.ttLib import TTCollection, TTFont
 
 from build import assemble, cli, metrics
 
-ROOT = Path(__file__).resolve().parents[1] / "glowhei-1.004"
+ROOT = Path(__file__).resolve().parents[1] / "glowhei-1.005"
 FILES = ("GlowHei-ExtA.ttf", "GlowHei-GB2312.ttc", "GlowHei-GBK.ttc")
 
 

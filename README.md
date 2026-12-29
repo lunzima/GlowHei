@@ -12,7 +12,7 @@
 
 行距 1.140625 em（292/256），与星霞宋体相同；黑体与宋体、比例与等宽、基本区与扩展 A
 可以共用同一行高与基线混排。宽度归类、度量取值及与系统宋体、新宋体、黑体的逐字段
-比较见 `glowhei-1.004/METRICS.md`。
+比较见 `glowhei-1.005/METRICS.md`。
 
 ## 内容
 
@@ -20,8 +20,8 @@
 
 | 目录 / 文件 | 内容 | 许可 |
 |---|---|---|
-| `glowhei-1.004/` | 三个字体文件与全部构建源码 | SIL OFL 1.1 |
-| `sbitgraft-1.004/` | 去除 hinting 的工具，单个 C 文件 | MIT |
+| `glowhei-1.005/` | 三个字体文件与全部构建源码 | SIL OFL 1.1 |
+| `sbitgraft-1.005/` | 去除 hinting 的工具，单个 C 文件 | MIT |
 | `65-glowhei.conf`、`check-fontconfig.sh` | fontconfig 配置与自查脚本 | CC0 1.0 |
 | `APPENDIX-toolkits.md` | 各桌面工具包行为的实测记录（英文） | CC0 1.0 |
 
@@ -32,7 +32,7 @@
 Linux：
 
 ```sh
-FONT=glowhei-1.004
+FONT=glowhei-1.005
 
 mkdir -p ~/.local/share/fonts ~/.config/fontconfig/conf.d
 cp "$FONT"/GlowHei-GBK.ttc "$FONT"/GlowHei-ExtA.ttf ~/.local/share/fonts/
@@ -43,7 +43,7 @@ fc-cache -f
 `fc-cache -f` 必须执行。配置通过扫描期规则修正等宽分类，而字体列表取自扫描缓存，
 不重建缓存会保留旧判定。
 
-Windows：右键安装 `glowhei-1.004/` 中的 TTC。
+Windows：右键安装 `glowhei-1.005/` 中的 TTC。
 
 ## fontconfig 配置的作用
 
@@ -72,6 +72,6 @@ FreeType 的自动 hinter，丢弃这些指令，因此须使用 `hintfull`。
 
 字体与构建源码为 SIL OFL 1.1，全文见 `LICENSE`，上游声明也在其中。fontconfig 的
 两个文件与技术附录为 CC0，全文见 `LICENSE-CC0`，可任意使用，无需署名。
-`sbitgraft-1.004/` 为 MIT，全文见该目录下的 `LICENSE`。
+`sbitgraft-1.005/` 为 MIT，全文见该目录下的 `LICENSE`。
 
 字体的 `fpgm` 表包含 Chlorophytum 的运行时函数库，该工具为 MIT，全文见 `LICENSE-MIT`。

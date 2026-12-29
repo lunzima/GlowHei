@@ -67,8 +67,8 @@ Windows：右键安装 TTC。
 只在大字号用字，或需要嵌入文档而在意体积时，可以去除：
 
 ```sh
-make -C ../sbitgraft-1.004
-../sbitgraft-1.004/sbitgraft --strip GlowHei-GBK.ttc GlowHei-GBK-nohint.ttc
+make -C ../sbitgraft-1.005
+../sbitgraft-1.005/sbitgraft --strip GlowHei-GBK.ttc GlowHei-GBK-nohint.ttc
 ```
 
 轮廓、度量、字符映射与命名均不受影响。

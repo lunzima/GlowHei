@@ -19,7 +19,7 @@ from pathlib import Path
 
 from build import hint
 
-CONFIG = (Path(__file__).resolve().parents[1] / "glowhei-1.004"
+CONFIG = (Path(__file__).resolve().parents[1] / "glowhei-1.005"
           / "build" / "hcfg.json")
 
 UNIVERSAL = [0, 0x10FFFF]
