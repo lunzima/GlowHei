@@ -86,7 +86,7 @@ JOBS = 8
 # Two and a half hours was not enough for the sibling project's largest target,
 # which ran past it. Six leaves room for the largest charset on a slower
 # machine, and the cache makes a rebuild far cheaper than the first run.
-TIMEOUT = 21600
+TIMEOUT = 43200
 
 # Names the working directory when the caller does not supply one, so a
 # stray one is traceable to the project that left it.
