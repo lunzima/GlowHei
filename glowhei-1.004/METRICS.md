@@ -79,6 +79,20 @@ Ext A 不包含 ASCII 的 `x` 与 `H`，两项高度保留 0；基本区的高�
 布局度量。系统字体的 PANOSE 是 SimSun `2/1/6/0`、NSimSun `2/1/6/9`、SimHei `2/1/6/9`；
 本字体按自己的字面和粗细另写，没有照抄。
 
+## PANOSE 与 gasp
+
+PANOSE 只向字体匹配器描述字形类别，不参与字宽、行高或度量计算。两套 Glow 字体共用
+family 2（Latin text）、weight 5 和 proportion 0/9（比例/等宽）；只有 serif 档按字形
+风格分开：GlowHei 是黑体，取 11（Normal Sans）；GlowSong 是宋体，取 2（Cove）。
+本字体其余分类项为 0。这是对成品字形的描述，不沿用 SimHei 的 serif 1；Ext A 单款
+也只列出比例款的 proportion 0。
+
+`gasp` 描述不同像素尺寸下轮廓的栅格化策略。GlowHei 只有轮廓，没有内嵌点阵，因此
+全尺寸只用一条规则：最大 ppem `0xFFFF` 取 `0x03`，即允许 grid-fitting 并启用灰度
+抗锯齿。9–16px 也保留灰度抗锯齿，因为小字号正是黑体轮廓最需要平滑的地方；关闭它
+会把尚需灰度过渡的细笔画压成一比特黑白。`head.lowestRecPPEM` 仍为 12。GlowSong
+在 12–16px 以内嵌点阵直接成像，轮廓的 `gasp` 阶梯因此另设，见其度量文档。
+
 ## 制表符与行框
 
 GlowHei 的全高制表符原本在 232/-60 行框中下沿停在 -58，留下两单位。22px 字体、

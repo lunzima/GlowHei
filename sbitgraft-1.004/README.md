@@ -34,9 +34,10 @@ sbitgraft --strip GlowHei-GBK.ttc GlowHei-GBK-nohint.ttc
 
 ## 其余模式
 
-本工具原为另一款带内嵌点阵的字体而写，因此另有 `--mono`（移植点阵并标记等宽）与
-`--pack`（将若干 TTF 装入 collection）两个模式。本字体没有内嵌点阵，产物也已是
-collection，两者均用不到。保留它们是为了与上游共用同一份源码，改动只需做一次。
+本工具原为另一款带内嵌点阵的字体而写，因此另有 `--mono`（移植点阵并标记等宽）、
+`--pack`（将若干 TTF 装入 collection）与 `--derive-mono`（仅从比例轮廓派生等宽命名与
+标记）三个模式。本字体没有内嵌点阵，产物也已是 collection，三者均用不到。保留它们
+是为了与上游共用同一份源码，改动只需做一次。
 
 ## 许可
 
