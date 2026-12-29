@@ -27,14 +27,23 @@ def build_outlines(codepoints, *, use_fontforge: bool = True,
     # would hand every one of them a full-width accent on a half-width letter -
     # measured, `Egrave` came out 50 units past its advance.
     decompose.decompose(font)
-    # The one step that does not come from the Sarasa subset. Two batches are
-    # half width in that source and full width by the rule this project decides
-    # a width by - thirty CP936 symbols, and the box drawing, block elements
-    # and geometric shapes - so both their outline and their advance are
-    # replaced here, before anything is scaled or simplified; `hansans` says
-    # why, and why the second batch is seated differently. It is a no-op for a
-    # charset without them, which is Ext A.
-    hansans.adopt(font, charset.CP936_SYMBOLS | charset.TABULAR_SYMBOLS)
+    # Characters this project draws at full width, including the ones Sarasa
+    # draws half width. The thirty symbols listed in CP936_SYMBOLS and the whole
+    # tabular block are always replaced, as before. Any other character the
+    # width rule gives a full cell but whose source advance is still half a cell
+    # is replaced too: the CP936 double-byte Greek, Cyrillic, Roman numerals,
+    # arrows, signs and other symbols that Sarasa keeps at its latin advance.
+    # Their outline, advance and position are set here, before anything is
+    # scaled or simplified; `hansans` says how each kind is seated. Ext A has
+    # none of them and is unchanged.
+    cmap, hmtx = font.getBestCmap(), font["hmtx"]
+    source_upem = font["head"].unitsPerEm
+    full_cell = set(charset.CP936_SYMBOLS | charset.TABULAR_SYMBOLS)
+    full_cell.update(
+        cp for cp, name in cmap.items()
+        if charset.is_full_width(cp) and hmtx[name][0] < source_upem
+    )
+    hansans.adopt(font, full_cell)
     scale_upem(font, UPEM)
     if use_fontforge and ffsimplify.available():
         ffsimplify.simplify(font, workdir=workdir)

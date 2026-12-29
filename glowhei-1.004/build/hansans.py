@@ -1,13 +1,23 @@
-"""The second source: Source Han Sans, for the symbols Sarasa draws half width.
+"""The second source: Source Han Sans, for full-cell glyphs Sarasa draws half width.
 
-`charset.CP936_SYMBOLS` names thirty codepoints that CP936 encodes in two bytes
-and Sarasa Fixed SC draws at the 500 units it gives its latin - the accent, the
-dashes, the arrows, the geometric shapes. Two bytes is this project's test for
-a full cell (`is_full_width`), the thirty sit beside the ideographic comma in
-the same CJK-symbol run, and Sarasa itself gives the comma 1000. One face
-cannot hold both answers.
+The glyphs this module transplants are of three kinds. The first is the thirty
+symbols named by `charset.CP936_SYMBOLS`: CP936 encodes them in two bytes and
+Sarasa Fixed SC draws them at the 500 units it gives its latin - the accent, the
+dashes, the arrows, the geometric shapes. They sit beside the ideographic comma
+in the same CJK-symbol run, and Sarasa itself gives the comma 1000. One face
+cannot hold both answers, so this project draws the symbols at full width.
 
-`charset.TABULAR_SYMBOLS` is the second batch, and it is the same defect: box
+The same holds for every other CP936 double-byte character that Sarasa draws at
+half width and that the width rule gives a full cell: Greek and Cyrillic
+alphabets, Roman numerals, arrows, mathematical signs, boxed and circled
+numbers and the western currency and punctuation signs. They are needed for
+the KDE3/TDE/Qt3/TQt3 compatibility rule in `charset.is_full_width`. Source Han
+Sans already draws most of them at 1000 units or wider; their position is kept.
+Proportional ones are centred in the full cell, except the degree and prime
+signs whose offset from the centre is deliberate. Accented pinyin vowels stay
+half width, as in NSimSun, and are not transplanted.
+
+`charset.TABULAR_SYMBOLS` is another batch, and it is the same defect: box
 drawing, block elements and the geometric shapes beside them, 169 of which the
 source also draws half width. It is not the same repair. A box-drawing
 character has to meet its neighbours - the sibling project's `bitmap.CONNECTING`
@@ -189,6 +199,15 @@ BORDER_SYMBOLS = (0x25B3, 0x25BD, 0x25C7)       # the outlined triangles and dia
 TARGET_BAND_WIDTH = 120.0                       # perpendicular, source units
 TARGET_BORDER = 70.0                            # the rule weight, directly
 SOURCE_X = (0.0, 1000.0)                        # the cell the source draws into
+# These proportional glyphs keep the source's x position when given a full
+# advance. The degree sign sits at the upper left like a superscript; the two
+# primes sit at the left edge of their cell, as in NSimSun. Centring them would
+# detach them from the number they qualify.
+SOURCE_SEATED_LEFT = frozenset({0x00B0, 0x2032, 0x2033})
+# Characters whose outline and advance are replaced for reasons other than
+# already filling the cell. Their seating is the module's original one: every
+# ordinary symbol is centred on its ink.
+ALWAYS_ADOPTED = charset.CP936_SYMBOLS | charset.TABULAR_SYMBOLS
 
 # cu2qu tolerance, in source units. The outlines are converted at upem 1000 and
 # scaled to 256 afterwards, so this lands at a quarter of a unit in the product:
@@ -530,12 +549,41 @@ def _ink_span(glyph_set, name: str) -> tuple[float, float]:
     return pen.bounds[0], pen.bounds[2]
 
 
+def _separate_name(font: TTFont, cmap: dict, cp: int, name: str) -> str:
+    """Give one codepoint its own glyph name before its outline is replaced.
+
+    Sarasa maps U+00B7, U+2022 and U+2027 to one `periodcentered` outline, and
+    U+2012/U+2013 to one `figuredash`. The rule gives some of those a full cell
+    and others a half, so the adopted codepoint must stop sharing the original
+    glyph before `glyf` and `hmtx` are written for it.
+    """
+    order = font.getGlyphOrder()
+    candidate = f"uni{cp:04X}"
+    serial = 1
+    while candidate in order:
+        candidate = f"uni{cp:04X}.{serial}"
+        serial += 1
+    for table in font["cmap"].tables:
+        if table.cmap.get(cp) == name:
+            table.cmap[cp] = candidate
+    cmap[cp] = candidate
+    order.append(candidate)
+    return candidate
+
+
 def adopt(font: TTFont, codepoints, root: Path = WORK) -> list[int]:
     """Redraw `codepoints` from Source Han Sans, full width and seated.
 
     Runs on the subsetted source, before the upem rescale, so the outline, the
     advance and the position are all set in the units the rest of `glyf` is
     measured in and every later step treats them like any other glyph.
+
+    If the source already seats the glyph in a full 1000-unit advance, as it
+    does for CJK punctuation, circled numbers and most arrows and mathematical
+    signs, that position is kept. A proportional glyph is centred on its ink:
+    the Greek and Cyrillic alphabets, Roman numerals, and the western signs that
+    otherwise jam against the left edge. The degree and prime signs are the
+    exceptions and stay seated at the left of the cell.
 
     Two seatings, decided by `TILING`. An ordinary symbol is centred on its
     ink: the four among the thirty that Source Han Sans draws to latin
@@ -564,6 +612,8 @@ def adopt(font: TTFont, codepoints, root: Path = WORK) -> list[int]:
     done = []
     for cp in want:
         name = cmap[cp]
+        if list(cmap.values()).count(name) > 1:
+            name = _separate_name(font, cmap, cp, name)
         src_name = src_cmap[cp]
         scale_y, shift_y, shift_x = scale, 0.0, 0.0
         stroke_map = None
@@ -593,12 +643,18 @@ def adopt(font: TTFont, codepoints, root: Path = WORK) -> list[int]:
             if polygons is None:
                 stroke_map = _stroke_map(glyph_set, src_name)
         else:
-            lo, hi = _ink_span(glyph_set, src_name)
-            lo, hi = lo * scale, hi * scale
-            if hi - lo >= upem:
-                pass                    # already fills the cell; leave it
-            else:
-                shift_x = round((upem - (hi - lo)) / 2 - lo)
+            source_advance = source["hmtx"][src_name][0]
+            keep_source_seat = (
+                cp not in ALWAYS_ADOPTED
+                and (source_advance >= src_upem or cp in SOURCE_SEATED_LEFT)
+            )
+            if not keep_source_seat:
+                lo, hi = _ink_span(glyph_set, src_name)
+                lo, hi = lo * scale, hi * scale
+                if hi - lo >= upem:
+                    pass                # already fills the cell; leave it
+                else:
+                    shift_x = round((upem - (hi - lo)) / 2 - lo)
         transform = (scale, 0, 0, scale_y, shift_x, shift_y)
         if polygons is None:
             glyph = _draw(glyph_set, src_name, transform, stroke_map)

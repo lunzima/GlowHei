@@ -96,13 +96,13 @@ def _is_mono(font: TTFont) -> bool:
 
 
 def check_metrics(font: TTFont, rep: Report) -> None:
-    """Metrics must match the design.
+    """Every metric base must reach the 292-unit line box.
 
-    `sTypo*` and `hhea` assert different things and must not be conflated.
-    `sTypo*` is design intent, fixed at the reference face's 220/-36. `hhea`
-    follows the
-    Windows convention and equals the win metrics computed from the *actual*
-    ink. They differ by design, and that is not an error.
+    sTypo*, win and hhea are three independent routes by which layout engines
+    read line height. sTypo* is the reference face's 220/-36 plus the 36-unit
+    typo line gap. hhea follows the Windows convention and equals the win
+    metrics, 232/60 with no gap. They differ in how the 292 units are split,
+    which is intended; each must add up to the same total.
     """
     head, hhea, o2 = font["head"], font["hhea"], font["OS/2"]
     rep.check(head.unitsPerEm == assemble.UPEM,
@@ -111,6 +111,11 @@ def check_metrics(font: TTFont, rep: Report) -> None:
               f"sTypoAscender={o2.sTypoAscender}, expected {metrics.ASCENT}")
     rep.check(o2.sTypoDescender == metrics.DESCENT,
               f"sTypoDescender={o2.sTypoDescender}, expected {metrics.DESCENT}")
+    rep.check(o2.sTypoLineGap == metrics.TYPO_LINE_GAP,
+              f"sTypoLineGap={o2.sTypoLineGap}, expected {metrics.TYPO_LINE_GAP}")
+    typo_line = o2.sTypoAscender - o2.sTypoDescender + o2.sTypoLineGap
+    rep.check(typo_line == metrics.TARGET_LINE_HEIGHT,
+              f"sTypo line height {typo_line}, expected {metrics.TARGET_LINE_HEIGHT}")
 
     # The win metrics must cover the real ink or glyphs get clipped (spec
     # 9.1.2). No fixed value is asserted: it is derived from the ink, and
@@ -124,6 +129,13 @@ def check_metrics(font: TTFont, rep: Report) -> None:
               f"hhea({hhea.ascent}/{hhea.descent}) disagrees with win metrics"
               f"({o2.usWinAscent}/{-o2.usWinDescent})")
     line = o2.usWinAscent + o2.usWinDescent + hhea.lineGap
+    rep.check(o2.usWinAscent + o2.usWinDescent == metrics.TARGET_LINE_HEIGHT,
+              f"win line height {o2.usWinAscent + o2.usWinDescent}, "
+              f"expected {metrics.TARGET_LINE_HEIGHT}; GDI adds no lineGap")
+    rep.check(line == metrics.TARGET_LINE_HEIGHT,
+              f"win + hhea line height {line}, expected {metrics.TARGET_LINE_HEIGHT}")
+    rep.check(hhea.lineGap == metrics.LINE_GAP,
+              f"hhea.lineGap={hhea.lineGap}, expected {metrics.LINE_GAP}")
     rep.note(f"line height {line / assemble.UPEM:.3f} em (ink {top} / {bottom})")
 
 
@@ -271,39 +283,30 @@ def check_overlap_flags(font: TTFont, rep: Report) -> None:
 
 
 def check_widths(font: TTFont, rep: Report) -> None:
-    """Two widths only, full 256 and half 128.
+    """Every mapped glyph uses the width `charset.is_full_width` assigns it.
 
-    The source font arrives this way - 500 and 1000 at upem 1000 - so this
-    checks that nothing in the pipeline disturbed it rather than that anything
-    achieved it.
-
-    The tabular block is asserted by name, and that addition is what the
-    earlier version of this check could not see. `{128, 256}` says an advance
-    is one of two widths, not that it is the right one of the two, so the 175
-    box drawing, block element and geometric characters sat half width through
-    every green run of this function. They are named in `charset` and the rule
-    that makes them full width is `is_full_width`, so both are asserted here
-    rather than a third hand-written list.
+    Only two advances exist, 256 full and 128 half. Knowing that a value is
+    one of those two does not say it is the right one, so each codepoint is
+    compared with the rule: every CP936 double-byte character, the tabular
+    block and Ext A are full; ASCII, the euro and CP936's other single-byte
+    characters are half. The thirty CP936 double-byte pinyin vowels that
+    NSimSun keeps half width are half here too. This is the compatibility rule
+    for KDE3/TDE/Qt3/TQt3, not an East Asian Width classification.
     """
     cmap, hmtx = font.getBestCmap(), font["hmtx"]
     widths = {}
     for codepoint, name in cmap.items():
         widths.setdefault(hmtx[name][0], []).append(codepoint)
-    unexpected = {w: cps for w, cps in widths.items() if w not in (128, 256)}
-    for width, cps in list(unexpected.items())[:5]:
-        rep.fail(f"advance {width} on {len(cps)} glyphs, "
-                 f"first U+{cps[0]:04X}")
-    for codepoint in range(0x21, 0x7F):
-        name = cmap.get(codepoint)
-        if name and hmtx[name][0] != 128:
-            rep.fail(f"U+{codepoint:04X} advance {hmtx[name][0]}, expected 128")
-            break
-    for codepoint in sorted(charset.TABULAR_SYMBOLS & set(cmap)):
-        if hmtx[cmap[codepoint]][0] != assemble.UPEM:
-            rep.fail(f"U+{codepoint:04X} is full width by "
-                     f"charset.is_full_width but has advance "
-                     f"{hmtx[cmap[codepoint]][0]}")
-            break
+    wrong = []
+    for codepoint, name in sorted(cmap.items()):
+        want = assemble.UPEM if charset.is_full_width(codepoint) else 128
+        got = hmtx[name][0]
+        if got != want:
+            wrong.append((codepoint, got, want))
+    if wrong:
+        codepoint, got, want = wrong[0]
+        rep.fail(f"{len(wrong)} advances disagree with charset.is_full_width, "
+                 f"first U+{codepoint:04X}: advance {got}, expected {want}")
     rep.note(f"advances in use: {sorted(widths)}")
 
 

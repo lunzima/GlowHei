@@ -59,10 +59,9 @@ _TABULAR = frozenset(BOX_DRAWING) | frozenset(BLOCK_ELEMENTS)
 # the codec never reaches the character and nothing about it is implied by the
 # tables above. It has to be added to both builds explicitly.
 #
-# It is half width: a single byte is the test this project decides a width by,
-# and it is what the source draws too. Sarasa Fixed gives the euro the same 500
-# units it gives ASCII, against the Han 1000, so it is half width here before
-# this charset names it.
+# It is half width: it belongs to the western half-width set, and Sarasa Fixed
+# draws it at the same 500 units it gives ASCII, against the Han 1000. It is
+# half width here before this charset names it.
 EURO = 0x20AC
 
 # Windows-1252's non-ASCII letters and punctuation. CP936 has no code point
@@ -94,6 +93,19 @@ NON_ASCII_LATIN = frozenset({
     0x203A, 0x2122,
 })
 
+# CP936's double-byte accented Latin letters that 新宋体 (NSimSun) still draws at
+# the half-width 128 units. They are pinyin vowels and two IPA letters used in
+# pinyin notation. Although the code page spends two bytes on each, they belong
+# to running Latin text, not to the full-width alphabet, and making them full
+# cells would break pinyin typography. Every other CP936 double-byte character
+# is full width in NSimSun and in GlowHei.
+HALF_WIDTH_PINYIN = frozenset({
+    0x00E0, 0x00E1, 0x00E8, 0x00E9, 0x00EA, 0x00EC, 0x00ED, 0x00F2, 0x00F3,
+    0x00F9, 0x00FA, 0x00FC, 0x0101, 0x0113, 0x011B, 0x012B, 0x0144, 0x0148,
+    0x014D, 0x016B, 0x01CE, 0x01D0, 0x01D2, 0x01D4, 0x01D6, 0x01D8, 0x01DA,
+    0x01DC, 0x0251, 0x0261,
+})
+
 # CP936's double-byte symbols that GB2312-80 does not have. Every one of them
 # *is* in CP936, so `full()` reaches all thirty through the codec and this list
 # changes nothing there; naming them is what puts them into `slim()`, which
@@ -101,14 +113,13 @@ NON_ASCII_LATIN = frozenset({
 # installed by default, so without this list the symbols would be absent from
 # exactly the build most users have.
 #
-# They are full width, and the source does not draw them that way. Two
-# bytes is the test this file's rule gives for a full cell, and the reference
-# face agrees; the source font instead draws all thirty at the 500 units it
-# gives its latin, the same half cell as ASCII. That is a defect rather than a
-# design decision - it puts a half-cell glyph beside the ideographic comma,
-# which the same source draws at 1000 - and it is not fixed here, because a
-# character list never carries a width. `hansans.py` is where the outlines and
-# the advance are both replaced, and `hansans.adopt` is handed this constant.
+# They are full width by this project's design, and the source does not draw
+# them that way. Sarasa Fixed draws all thirty at the 500 units it gives its
+# latin, the same half cell as ASCII; beside the ideographic comma, which the
+# same source draws at 1000, they read as a run of stray small marks. They are
+# named as full-width members of `is_full_width`. A character list never
+# carries a width; `hansans.py` replaces both the outlines and the advance, and
+# `hansans.adopt` is handed this constant.
 CP936_SYMBOLS = frozenset({
     0x02CA, 0x02CB, 0x02D9, 0x2010, 0x2013, 0x2015,
     0x2025, 0x2035, 0x2105, 0x2109, 0x2121, 0x2196,
@@ -149,25 +160,37 @@ TABULAR_SYMBOLS = frozenset(range(0x2500, 0x2600))
 TILING_SYMBOLS = frozenset(range(0x2500, 0x25A0))
 
 
+# Case by case, `is_full_width` follows the CP936 encoded byte count: two bytes
+# mean one full 256-unit cell, one byte half a cell. The rule is kept for
+# compatibility with KDE3, TDE, Qt3 and TQt3 in a Chinese locale: those stacks
+# lay out CP936 double-byte characters as full cells, so a half-width outline
+# there breaks alignment. It is also the GB convention that Greek, Cyrillic,
+# accented Latin, Roman numerals and western symbols beside the Han occupy whole
+# cells. Enumerating Unicode East Asian Width properties would make the
+# Ambiguous ones half width and is not this font's rule.
+#
+# Three exceptions sit outside or refine the byte count:
+#
+#   HALF_WIDTH_PINYIN  thirty two-byte CP936 accented pinyin vowels and IPA
+#                      letters that NSimSun keeps at half width. They remain
+#                      Latin running text here as well.
+#   TABULAR_SYMBOLS    U+2500..U+25FF, box drawing, block elements and the
+#                      geometric shapes beside them. A frame that is half a cell
+#                      wide comes apart at the seam; the whole block is redrawn
+#                      from Source Han Sans at full width, including parts CP936
+#                      does not encode.
+#   CP936_SYMBOLS      the thirty CP936 symbols missed by GB2312, adopted from
+#                      Source Han Sans for the slim build and set at full width.
+#
+# The euro is single-byte in CP936 and stays half width. Ext A is Han and full
+# width without a special case here.
 def is_full_width(cp: int) -> bool:
-    """True when the codepoint occupies a full cell, one em.
-
-    The test is the CP936 encoded byte count: two bytes means one cell, one
-    byte half a cell. It is the rule the sibling project settled on, and for
-    the same reason - a list of Unicode blocks leaks, because the CJK
-    punctuation that has to line up with the Han is scattered across many of
-    them. Enumerating blocks there missed 353 characters, among them the
-    ellipsis, the em dash and every accented pinyin vowel.
-
-    Two classes sit outside CP936 and are still full width. CJK Ext A is Han,
-    reached only by CP936's successor GB18030; and the box drawing and block
-    element ranges are full width throughout, including the parts CP936 omits,
-    because a frame that is half a cell wide comes apart at the seam.
-
-    The euro is the mirror case, and returns False: CP936 does carry it, in a
-    single byte, and a single byte is half a cell.
-    """
-    if 0x3400 <= cp <= 0x4DBF or 0x2500 <= cp <= 0x259F:
+    """True when the codepoint occupies a full 256-unit cell in GlowHei."""
+    if cp in TABULAR_SYMBOLS or cp in CP936_SYMBOLS:
+        return True
+    if cp in HALF_WIDTH_PINYIN:
+        return False
+    if 0x3400 <= cp <= 0x4DBF:
         return True
     try:
         return len(chr(cp).encode("cp936")) == 2

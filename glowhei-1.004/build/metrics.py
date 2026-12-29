@@ -143,7 +143,11 @@ def apply_names(font: TTFont, spec: FontSpec) -> None:
 
 
 def _measure(font: TTFont, char: str, default: int) -> int:
-    """Height of one character's glyph, or the default if it is absent."""
+    """Height of one character's glyph, or the default when it is absent.
+
+    OS/2 asks for zero when the font has no such letter, as Ext A has neither
+    lowercase x nor uppercase H; a made-up height would misstate the face.
+    """
     name = font.getBestCmap().get(ord(char))
     if name is None:
         return default
@@ -219,8 +223,8 @@ def apply_os2(font: TTFont, spec: FontSpec) -> None:
     asc, desc, _ = win_metrics(font)
     o2.usWinAscent = asc
     o2.usWinDescent = desc
-    o2.sxHeight = _measure(font, "x", 112)
-    o2.sCapHeight = _measure(font, "H", 160)
+    o2.sxHeight = _measure(font, "x", 0)
+    o2.sCapHeight = _measure(font, "H", 0)
     o2.usDefaultChar = 0
     o2.usBreakChar = 32
     o2.usMaxContext = 0
@@ -246,7 +250,8 @@ def apply_os2(font: TTFont, spec: FontSpec) -> None:
 def apply_hhea(font: TTFont) -> None:
     """hhea follows the Windows convention and tracks the win metrics.
 
-    Its lineGap pads the line height back towards the original 1.14 em.
+    The win ascent and descent already fill the 292-unit line box, so the
+    hhea lineGap stays zero.
     """
     asc, desc, gap = win_metrics(font)
     hhea = font["hhea"]
