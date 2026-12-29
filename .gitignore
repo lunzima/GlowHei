@@ -13,3 +13,7 @@ __pycache__/
 # Local build trees: the source fonts under work/, the products under out/.
 work/
 out/
+
+# One-off audit scripts, kept out of the modules so nothing imports them as
+# source. Same rule as the sibling project's.
+.gotmp-*/

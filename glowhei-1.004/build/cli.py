@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
             total += size
             print(f"  {out.name:24s} {size / 1048576:5.2f} MB  {faces} face(s)  "
                   f"({time.time() - started:.0f}s)", flush=True)
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
         parser.exit(1, f"error: {exc}\n")
     print(f"\ntotal {total / 1048576:.2f} MB")
     return 0

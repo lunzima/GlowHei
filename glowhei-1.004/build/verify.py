@@ -802,7 +802,7 @@ def verify_product(path: Path) -> list[Report]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Verify the GlowSong products")
+    ap = argparse.ArgumentParser(description="Verify the GlowHei products")
     ap.add_argument("paths", nargs="*", type=Path,
                     help="products to verify; omit for everything under out/")
     ap.add_argument("--strict", action="store_true", help="treat warnings as failures")

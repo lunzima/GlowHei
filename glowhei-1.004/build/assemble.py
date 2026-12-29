@@ -29,6 +29,15 @@ def build_outlines(codepoints, *, use_fontforge: bool = True,
             "FontForge simplification requested but the toolchain is unavailable"
         )
     font = sarasa.subset(sarasa.open_source(), codepoints)
+    # The subset drops any codepoint the source lacks, without a word, and
+    # `hansans.adopt` only ever intersects its input with what survived - so a
+    # character the source does not draw would leave the product silently
+    # short, and nothing but `build.verify` would notice afterwards.
+    missing = sorted(set(codepoints) - set(font.getBestCmap()))
+    if missing:
+        raise RuntimeError(
+            f"source font lacks {len(missing)} codepoints, "
+            f"first U+{missing[0]:04X}")
     # Composite glyphs are flattened *before* the transplant, and the order is
     # load bearing. Accented letters are built from these codepoints: `Agrave`
     # is `A` plus U+02CB, `i` is `dotlessi` plus U+02D9, and 222 composites in
