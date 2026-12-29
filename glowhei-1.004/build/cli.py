@@ -56,11 +56,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-hinting", action="store_true",
                         help="skip hinting (about half the size, softer small)")
     args = parser.parse_args(argv)
-    names = args.targets or list(DEFAULT_TARGETS)
-
-    unknown = [n for n in names if n not in TARGETS]
+    names = list(dict.fromkeys(args.targets or DEFAULT_TARGETS))
+    unknown = [name for name in names if name not in TARGETS]
     if unknown:
-        parser.error(f"unknown product {unknown}; choose from {list(TARGETS)}")
+        parser.error(f"unknown target {unknown}; choose from {list(TARGETS)}")
 
     total = 0
     print(f"building {len(names)} product(s)\n", flush=True)

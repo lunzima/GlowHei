@@ -26,8 +26,8 @@ VERSION = _names()["version"]
 VENDOR_ID = _names()["vendor_id"]
 
 # The line box shared by every GlowHei and GlowSong face, 292 units at upem
-# 256. References use 220/-36 for outlines and carry the rest in hhea lineGap;
-# the series keeps its drawing inside the full box so tiling rules join.
+# 256. The typographic ascent/descent are 220/-36; the 36-unit remainder lives
+# in sTypoLineGap, while hhea follows the Windows 232/60 box with no gap.
 ASCENT, DESCENT, LINE_GAP = 220, -36, 0
 WIN_ASCENT, WIN_DESCENT = 232, 60
 TARGET_LINE_HEIGHT = WIN_ASCENT + WIN_DESCENT
@@ -44,6 +44,10 @@ UNDERLINE_POSITION, UNDERLINE_THICKNESS = -22, 12
 HEAD_FLAGS = 0x000B
 LOWEST_REC_PPEM = 12
 MAX_CONTEXT = 1
+
+# PANOSE serif style: the only OS/2 classification that differs between the
+# sans and serif projects. Every other PANOSE item is shared.
+SERIF_STYLE = 11
 
 # OS/2.xAvgCharWidth, which GDI hands applications as tmAveCharWidth. The half
 # width, not the mean over the glyph set: applications size a character cell
@@ -75,6 +79,9 @@ class FontSpec:
     monospace: bool = False
     gbk_codepage: bool = True
     style: str = "Regular"
+    serif_style: int = SERIF_STYLE
+    # Which set of notices this face carries.
+    legal: str = "outline"
 
     @property
     def full_en(self) -> str:
@@ -92,7 +99,7 @@ class FontSpec:
     @property
     def notices(self) -> dict[str, str]:
         """Copyright, licence and licence URL, for name IDs 0, 13 and 14."""
-        return _names()["legal"]
+        return _names()["legal"][self.legal]
 
 
 # The five faces. The full build takes the plain name and the slim
@@ -169,12 +176,8 @@ def _measure(font: TTFont, char: str, default: int) -> int:
 def ink_extent(font: TTFont) -> tuple[int, int]:
     """(yMax, -yMin) over all ink, the minimum win ascent/descent needed.
 
-    Measured from the drawn curve, not from `glyph.yMax` and `glyph.yMin`.
-    Those are the control-point box, and a quadratic's control points sit
-    outside the curve they describe - measured on this font, eight units
-    outside at the worst glyph. Nothing renders there, so nothing clips there,
-    and `refit` decides what fits by the same measure. Using the two different
-    measures in the two places is what made the first full build fail.
+    Measured from the drawn curve, not from `glyph.yMax` and `glyph.yMin`:
+    control points of a quadratic can sit outside the curve they describe.
     """
     glyph_set = font.getGlyphSet()
     ymax, ymin = 0, 0
@@ -201,7 +204,7 @@ def win_metrics(font: TTFont) -> tuple[int, int, int]:
     if need_ascent > WIN_ASCENT or need_descent > WIN_DESCENT:
         raise ValueError(
             f"ink reaches {need_ascent}/-{need_descent}, outside the "
-            f"{WIN_ASCENT}/-{WIN_DESCENT} line box; run refit first"
+            f"{WIN_ASCENT}/-{WIN_DESCENT} line box"
         )
     return WIN_ASCENT, WIN_DESCENT, LINE_GAP
 
@@ -248,7 +251,7 @@ def apply_os2(font: TTFont, spec: FontSpec) -> None:
 
     panose = o2.panose
     panose.bFamilyType = 2               # latin text
-    panose.bSerifStyle = 11              # normal sans
+    panose.bSerifStyle = spec.serif_style
     panose.bWeight = 5
     # 0 (any) for the proportional face, 9 (monospaced) for the mono one. This
     # and post.isFixedPitch are the only two fields the two faces differ in.
