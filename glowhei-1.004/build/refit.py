@@ -94,8 +94,37 @@ def refit(font: TTFont, ascent: int = ASCENT, descent: int = DESCENT) -> int:
             )
         fixed += 1
 
+    _extend_tabular_bottoms(font, ascent, descent)
     sync_lsb(font)
     return fixed
+
+
+def _extend_tabular_bottoms(font: TTFont, ascent: int, descent: int) -> int:
+    """Make full-height tabular glyphs reach the bottom of the line box.
+
+    Scaling about the centre can stop the bottom edge two units above the
+    descent while the top already meets the ascent. That shortens a vertical
+    rule between lines. Only the lowest points move; all other geometry stays.
+    """
+    cmap = font.getBestCmap()
+    glyf = font["glyf"]
+    extended = 0
+    for codepoint in sorted(TABULAR):
+        name = cmap.get(codepoint)
+        glyph = glyf[name] if name is not None else None
+        if glyph is None or getattr(glyph, "numberOfContours", 0) <= 0:
+            continue
+        ymin, ymax = int(glyph.yMin), int(glyph.yMax)
+        if ymax != ascent or ymin <= descent or ymin >= 0:
+            continue
+        delta = ymin - descent
+        coordinates = glyph.coordinates
+        for index, (x, y) in enumerate(coordinates):
+            if int(y) == ymin:
+                coordinates[index] = (x, y - delta)
+        glyph.recalcBounds(glyf)
+        extended += 1
+    return extended
 
 
 def sync_lsb(font: TTFont) -> int:

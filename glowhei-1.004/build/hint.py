@@ -51,9 +51,8 @@ no longer left bare.
 Tuning `EmBox` to a font's own design measures better against a contrast metric,
 and that metric turned out to be the wrong one.
 
-Needs Node and a set of npm packages inside WSL.
-Without them the step is skipped and the font ships unhinted, which is correct
-but softer at small sizes.
+Needs Node and a set of npm packages inside WSL. A requested build fails when
+Chlorophytum is absent; only an explicit `--no-hinting` omits the step.
 """
 import hashlib
 import io

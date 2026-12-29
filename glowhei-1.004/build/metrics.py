@@ -25,11 +25,25 @@ def _names() -> dict:
 VERSION = _names()["version"]
 VENDOR_ID = _names()["vendor_id"]
 
-# Design metrics. The vertical figures are the reference sans's; the
-# line box is this project's own, 232 + 60 + 0 = 292 units = 1.141 em, which is
-# the line height GlowSong settles on as well so the two can be mixed.
+# The line box shared by every GlowHei and GlowSong face, 292 units at upem
+# 256. References use 220/-36 for outlines and carry the rest in hhea lineGap;
+# the series keeps its drawing inside the full box so tiling rules join.
 ASCENT, DESCENT, LINE_GAP = 220, -36, 0
 WIN_ASCENT, WIN_DESCENT = 232, 60
+TARGET_LINE_HEIGHT = WIN_ASCENT + WIN_DESCENT
+TYPO_LINE_GAP = TARGET_LINE_HEIGHT - (ASCENT - DESCENT)
+
+# Shared OS/2 and post values of SimSun, NSimSun and SimHei where all three
+# agree. Glyph-dependent bearings and coverage-derived fields stay calculated.
+SUBSCRIPT_X_SIZE = SUBSCRIPT_Y_SIZE = 128
+SUBSCRIPT_X_OFFSET, SUBSCRIPT_Y_OFFSET = 0, 16
+SUPERSCRIPT_X_SIZE = SUPERSCRIPT_Y_SIZE = 128
+SUPERSCRIPT_X_OFFSET, SUPERSCRIPT_Y_OFFSET = 0, 128
+STRIKEOUT_SIZE, STRIKEOUT_POSITION = 12, 65
+UNDERLINE_POSITION, UNDERLINE_THICKNESS = -22, 12
+HEAD_FLAGS = 0x000B
+LOWEST_REC_PPEM = 12
+MAX_CONTEXT = 1
 
 # OS/2.xAvgCharWidth, which GDI hands applications as tmAveCharWidth. The half
 # width, not the mean over the glyph set: applications size a character cell
@@ -46,9 +60,6 @@ AVG_CHAR_WIDTH = 128
 # Grid-fitting is on throughout because the hinting only takes effect where
 # it is.
 GASP_RANGES = {0xFFFF: 0x03}
-
-# Below this the outlines have nothing left to say.
-LOWEST_REC_PPEM = 8
 
 FSSELECTION_REGULAR = 0x40
 CODEPAGE_LATIN1 = 1 << 0        # CP1252
@@ -155,16 +166,6 @@ def _measure(font: TTFont, char: str, default: int) -> int:
     return int(g.yMax) if getattr(g, "numberOfContours", 0) > 0 else default
 
 
-# The line box, 1.141 em at upem 256.
-TARGET_LINE_HEIGHT = WIN_ASCENT + WIN_DESCENT + LINE_GAP
-
-# The line box measured through the typographic trio. The typo ascender and
-# descender are the reference face's 220 and -36, which sum to 256; the missing
-# 36 units of the 292-unit box are carried by the typo line gap. hhea and the
-# win metrics already reach 292 on their own, so their gap stays zero.
-TYPO_LINE_GAP = TARGET_LINE_HEIGHT - (ASCENT - DESCENT)
-
-
 def ink_extent(font: TTFont) -> tuple[int, int]:
     """(yMax, -yMin) over all ink, the minimum win ascent/descent needed.
 
@@ -227,7 +228,17 @@ def apply_os2(font: TTFont, spec: FontSpec) -> None:
     o2.sCapHeight = _measure(font, "H", 0)
     o2.usDefaultChar = 0
     o2.usBreakChar = 32
-    o2.usMaxContext = 0
+    o2.usMaxContext = MAX_CONTEXT
+    o2.ySubscriptXSize = SUBSCRIPT_X_SIZE
+    o2.ySubscriptYSize = SUBSCRIPT_Y_SIZE
+    o2.ySubscriptXOffset = SUBSCRIPT_X_OFFSET
+    o2.ySubscriptYOffset = SUBSCRIPT_Y_OFFSET
+    o2.ySuperscriptXSize = SUPERSCRIPT_X_SIZE
+    o2.ySuperscriptYSize = SUPERSCRIPT_Y_SIZE
+    o2.ySuperscriptXOffset = SUPERSCRIPT_X_OFFSET
+    o2.ySuperscriptYOffset = SUPERSCRIPT_Y_OFFSET
+    o2.yStrikeoutSize = STRIKEOUT_SIZE
+    o2.yStrikeoutPosition = STRIKEOUT_POSITION
     o2.ulCodePageRange1 = CODEPAGE_LATIN1 | (CODEPAGE_GBK if spec.gbk_codepage else 0)
     o2.ulCodePageRange2 = 0
     o2.recalcUnicodeRanges(font, pruneOnly=False)
@@ -263,6 +274,7 @@ def apply_hhea(font: TTFont) -> None:
 def apply_head(font: TTFont, spec: FontSpec) -> None:
     head = font["head"]
     head.macStyle = 0                    # regular; must agree with fsSelection
+    head.flags = HEAD_FLAGS
     head.lowestRecPPEM = LOWEST_REC_PPEM
     head.fontRevision = float(VERSION)
     _ = spec
@@ -273,8 +285,8 @@ def apply_post(font: TTFont, spec: FontSpec) -> None:
     post.formatType = 3.0                # glyph names are not worth the bytes
     post.isFixedPitch = 1 if spec.monospace else 0
     post.italicAngle = 0
-    post.underlinePosition = -20
-    post.underlineThickness = 12
+    post.underlinePosition = UNDERLINE_POSITION
+    post.underlineThickness = UNDERLINE_THICKNESS
 
 
 def apply_gasp(font: TTFont) -> None:

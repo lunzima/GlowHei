@@ -16,9 +16,18 @@ from build import (charset, decompose, ffsimplify, hansans, hint, metrics,
 UPEM = 256
 
 
+def _require_hinting(requested: bool) -> None:
+    if requested and not hint.available():
+        raise RuntimeError("hinting requested but Chlorophytum is unavailable")
+
+
 def build_outlines(codepoints, *, use_fontforge: bool = True,
                    workdir: Path | None = None) -> TTFont:
     """Steps 1 to 5: from the source font to finished outlines at upem 256."""
+    if use_fontforge and not ffsimplify.available():
+        raise RuntimeError(
+            "FontForge simplification requested but the toolchain is unavailable"
+        )
     font = sarasa.subset(sarasa.open_source(), codepoints)
     # Composite glyphs are flattened *before* the transplant, and the order is
     # load bearing. Accented letters are built from these codepoints: `Agrave`
@@ -45,7 +54,7 @@ def build_outlines(codepoints, *, use_fontforge: bool = True,
     )
     hansans.adopt(font, full_cell)
     scale_upem(font, UPEM)
-    if use_fontforge and ffsimplify.available():
+    if use_fontforge:
         ffsimplify.simplify(font, workdir=workdir)
     else:
         # simplify() would have done this on the way past. Without it the flag
@@ -71,9 +80,10 @@ def clone(font: TTFont) -> TTFont:
 def build_single(codepoints, spec: metrics.FontSpec, *,
                  use_fontforge: bool = True, use_hinting: bool = True,
                  workdir: Path | None = None) -> TTFont:
+    _require_hinting(use_hinting)
     font = build_outlines(codepoints, use_fontforge=use_fontforge,
                           workdir=workdir)
-    if use_hinting and hint.available():
+    if use_hinting:
         font = hint.apply(font, workdir=workdir)
     metrics.apply(font, spec)
     return font
@@ -88,9 +98,10 @@ def build_pair(codepoints, prop: metrics.FontSpec, mono: metrics.FontSpec, *,
     reads only the outlines, and running it twice would cost twice as long for
     byte-identical results.
     """
+    _require_hinting(use_hinting)
     font = build_outlines(codepoints, use_fontforge=use_fontforge,
                           workdir=workdir)
-    if use_hinting and hint.available():
+    if use_hinting:
         font = hint.apply(font, workdir=workdir)
 
     first, second = font, clone(font)

@@ -64,15 +64,18 @@ def main(argv: list[str] | None = None) -> int:
 
     total = 0
     print(f"building {len(names)} product(s)\n", flush=True)
-    for name in names:
-        started = time.time()
-        out, size, faces = build_target(
-            name, use_fontforge=not args.no_fontforge,
-            use_hinting=not args.no_hinting,
-        )
-        total += size
-        print(f"  {out.name:24s} {size / 1048576:5.2f} MB  {faces} face(s)  "
-              f"({time.time() - started:.0f}s)", flush=True)
+    try:
+        for name in names:
+            started = time.time()
+            out, size, faces = build_target(
+                name, use_fontforge=not args.no_fontforge,
+                use_hinting=not args.no_hinting,
+            )
+            total += size
+            print(f"  {out.name:24s} {size / 1048576:5.2f} MB  {faces} face(s)  "
+                  f"({time.time() - started:.0f}s)", flush=True)
+    except RuntimeError as exc:
+        parser.exit(1, f"error: {exc}\n")
     print(f"\ntotal {total / 1048576:.2f} MB")
     return 0
 

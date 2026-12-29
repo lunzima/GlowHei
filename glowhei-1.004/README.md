@@ -5,18 +5,11 @@
 `isFixedPitch` 与 PANOSE 不同；Ext A 为单款。
 
 宽度按 CP936 编码的字节数确定：双字节字符占整格 1 em，单字节字符占半角 0.5 em。
-这是 KDE3、TDE、Qt3、TQt3 的兼容要求，不按 Unicode East Asian Width 把其中的
-Ambiguous 字符归为半角。因此除三十个拼音用带重音拉丁字母外，希腊字母、西里尔字母、带重音的
-拉丁字母、罗马数字、数学符号与西文标点凡由 CP936 双字节编码者均为整格；ASCII、
-欧元符号与 CP936 未编码的西文扩展字符为半角。`U+2500–U+25FF` 全段固定为整格。
-新宋体（NSimSun）仍将三十个拼音用带重音拉丁字母及两个 IPA 字母排在半角，本字体与它
-一致，名单见 `charset.HALF_WIDTH_PINYIN`。字体只有半角与整格两种宽度。
-`OS/2.xAvgCharWidth` 固定写为 128（半格），供 GDI 按字符单元取平均宽度；它不是
-全字体 advance 的算术平均值。
+这是 KDE3、TDE、Qt3、TQt3 的兼容要求，不按 Unicode East Asian Width 把 Ambiguous
+字符归为半角。ASCII 一律半角，字体只有半角与整格两种宽度。
 
-行距 1.141 em，与星霞宋体一致；黑体与宋体可按同一行距混排，各自的比例与等宽款也可
-互换使用。按 win 与 hhea 度量排版时，黑体的 ascent/descent 为 232/60，宋体为
-236/56，总行高同为 292/256 em；typo 度量两款均为 220/-36/36。
+行距 1.140625 em（292/256），与星霞宋体相同；全部字面可以混排或互换。宽度归类、
+度量字段、统一行框的取法及与系统宋体、新宋体、黑体的完整比较见 `METRICS.md`。
 
 ## 内容
 
@@ -118,8 +111,18 @@ make -C ../sbitgraft-1.004
 
 `build/` 下是完整的构建管线。简化一步需要 FontForge，以及本机的 `freetype-py` 与
 `Pillow`；后两者用于渲染比对每个字形简化前后的形状，偏差超过 1% 的拟合一律退回。
-该检查不可跳过：缺少任意一个，整步跳过，不会放宽标准。hinting 需要 Chlorophytum
-与 ttfautohint；两步都缺只会让产物更大，构建不会中断。
+缺少简化所需工具时构建报错并停止，不会放宽标准。hinting 需要 Chlorophytum 与
+ttfautohint；仅在命令行显式指定 `--no-fontforge` 或 `--no-hinting` 时跳过对应步骤。
+缺少 Chlorophytum 时请求 hinting 同样报错；Chlorophytum 可用而缺少 ttfautohint 时，
+整个字体改由 Chlorophytum hinting。
+
+发布前的回归测试在本目录运行：
+
+```sh
+python -m unittest discover -s ../tests -v
+```
+
+测试读取根目录的五个字面，核对布局度量、轮廓行框，以及请求缺少工具时的报错。
 
 ## 项目
 
