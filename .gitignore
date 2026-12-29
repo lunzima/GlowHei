@@ -9,3 +9,7 @@ sbitgraft-*/*.exe
 *-nohint.ttf
 __pycache__/
 *.pyc
+
+# Local build trees: the source fonts under work/, the products under out/.
+work/
+out/

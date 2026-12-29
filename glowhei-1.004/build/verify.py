@@ -191,9 +191,10 @@ def check_coverage(font: TTFont, rep: Report, expect: frozenset[int]) -> None:
     missing = sorted(cp for cp in expect if cp not in cmap)
     if missing:
         rep.fail(f"{len(missing)} codepoints missing, first U+{missing[0]:04X}")
+    # U+00A0 no-break space carries no ink by design, like the two spaces.
     blank = [
         cp for cp in sorted(expect)
-        if cp in cmap and cp != 0x20 and cp != 0x3000
+        if cp in cmap and cp not in (0x20, 0x3000, 0x00A0)
         and getattr(glyf[cmap[cp]], "numberOfContours", 0) == 0
     ]
     if blank:

@@ -154,6 +154,12 @@ def _measure(font: TTFont, char: str, default: int) -> int:
 # The line box, 1.141 em at upem 256.
 TARGET_LINE_HEIGHT = WIN_ASCENT + WIN_DESCENT + LINE_GAP
 
+# The line box measured through the typographic trio. The typo ascender and
+# descender are the reference face's 220 and -36, which sum to 256; the missing
+# 36 units of the 292-unit box are carried by the typo line gap. hhea and the
+# win metrics already reach 292 on their own, so their gap stays zero.
+TYPO_LINE_GAP = TARGET_LINE_HEIGHT - (ASCENT - DESCENT)
+
 
 def ink_extent(font: TTFont) -> tuple[int, int]:
     """(yMax, -yMin) over all ink, the minimum win ascent/descent needed.
@@ -208,7 +214,7 @@ def apply_os2(font: TTFont, spec: FontSpec) -> None:
     o2.achVendID = VENDOR_ID
     o2.sTypoAscender = ASCENT
     o2.sTypoDescender = DESCENT
-    o2.sTypoLineGap = LINE_GAP
+    o2.sTypoLineGap = TYPO_LINE_GAP
     # These must cover all ink or Windows clips the descenders.
     asc, desc, _ = win_metrics(font)
     o2.usWinAscent = asc
