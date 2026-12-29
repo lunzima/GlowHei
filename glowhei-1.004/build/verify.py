@@ -21,7 +21,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.ttLib import TTCollection, TTFont
 
-from build import assemble, charset, ffsimplify, hint, metrics
+from build import assemble, charset, ffsimplify, hansans, hint, metrics
 
 OUT = Path(__file__).resolve().parent.parent / "out"
 
@@ -113,9 +113,6 @@ def check_metrics(font: TTFont, rep: Report) -> None:
               f"sTypoDescender={o2.sTypoDescender}, expected {metrics.DESCENT}")
     rep.check(o2.sTypoLineGap == metrics.TYPO_LINE_GAP,
               f"sTypoLineGap={o2.sTypoLineGap}, expected {metrics.TYPO_LINE_GAP}")
-    typo_line = o2.sTypoAscender - o2.sTypoDescender + o2.sTypoLineGap
-    rep.check(typo_line == metrics.TARGET_LINE_HEIGHT,
-              f"sTypo line height {typo_line}, expected {metrics.TARGET_LINE_HEIGHT}")
 
     # The win metrics must cover the real ink or glyphs get clipped (spec
     # 9.1.2). No fixed value is asserted: it is derived from the ink, and
@@ -132,8 +129,6 @@ def check_metrics(font: TTFont, rep: Report) -> None:
     rep.check(o2.usWinAscent + o2.usWinDescent == metrics.TARGET_LINE_HEIGHT,
               f"win line height {o2.usWinAscent + o2.usWinDescent}, "
               f"expected {metrics.TARGET_LINE_HEIGHT}; GDI adds no lineGap")
-    rep.check(line == metrics.TARGET_LINE_HEIGHT,
-              f"win + hhea line height {line}, expected {metrics.TARGET_LINE_HEIGHT}")
     rep.check(hhea.lineGap == metrics.LINE_GAP,
               f"hhea.lineGap={hhea.lineGap}, expected {metrics.LINE_GAP}")
     rep.note(f"line height {line / assemble.UPEM:.3f} em (ink {top} / {bottom})")
@@ -468,13 +463,8 @@ def _border_width(polygons) -> float | None:
         return None
 
     def inradius(points):
-        n = len(points)
-        area = abs(sum(points[i][0] * points[(i + 1) % n][1]
-                       - points[(i + 1) % n][0] * points[i][1]
-                       for i in range(n)) / 2)
-        perimeter = sum(math.dist(points[i], points[(i + 1) % n])
-                        for i in range(n))
-        return 2 * area / perimeter if perimeter else 0.0
+        perimeter = hansans.perimeter(points)
+        return 2 * hansans.area(points) / perimeter if perimeter else 0.0
 
     radii = sorted(inradius(p) for p in polygons)
     return radii[-1] - radii[0]

@@ -15,6 +15,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
+from build import ffsimplify
+
 ASCENT = 232
 DESCENT = -60
 # Where the tabular characters are scaled about. Vertical rules join across
@@ -95,11 +97,11 @@ def refit(font: TTFont, ascent: int = ASCENT, descent: int = DESCENT) -> int:
         fixed += 1
 
     _extend_tabular_bottoms(font, ascent, descent)
-    sync_lsb(font)
+    ffsimplify.sync_lsb(font)
     return fixed
 
 
-def _extend_tabular_bottoms(font: TTFont, ascent: int, descent: int) -> int:
+def _extend_tabular_bottoms(font: TTFont, ascent: int, descent: int) -> None:
     """Make full-height tabular glyphs reach the bottom of the line box.
 
     Scaling about the centre can stop the bottom edge two units above the
@@ -108,7 +110,6 @@ def _extend_tabular_bottoms(font: TTFont, ascent: int, descent: int) -> int:
     """
     cmap = font.getBestCmap()
     glyf = font["glyf"]
-    extended = 0
     for codepoint in sorted(TABULAR):
         name = cmap.get(codepoint)
         glyph = glyf[name] if name is not None else None
@@ -123,19 +124,3 @@ def _extend_tabular_bottoms(font: TTFont, ascent: int, descent: int) -> int:
             if int(y) == ymin:
                 coordinates[index] = (x, y - delta)
         glyph.recalcBounds(glyf)
-        extended += 1
-    return extended
-
-
-def sync_lsb(font: TTFont) -> int:
-    """Align each hmtx lsb with its glyph's actual xMin. Returns the count."""
-    glyf, hmtx = font["glyf"], font["hmtx"]
-    fixed = 0
-    for name in font.getGlyphOrder():
-        glyph = glyf[name]
-        xmin = int(glyph.xMin) if getattr(glyph, "numberOfContours", 0) > 0 else 0
-        advance, lsb = hmtx[name]
-        if lsb != xmin:
-            hmtx[name] = (advance, xmin)
-            fixed += 1
-    return fixed

@@ -16,18 +16,16 @@ from build import (charset, decompose, ffsimplify, hansans, hint, metrics,
 UPEM = 256
 
 
-def _require_hinting(requested: bool) -> None:
-    if requested and not hint.available():
-        raise RuntimeError("hinting requested but Chlorophytum is unavailable")
+def _require(requested: bool, available, message: str) -> None:
+    if requested and not available():
+        raise RuntimeError(message)
 
 
 def build_outlines(codepoints, *, use_fontforge: bool = True,
                    workdir: Path | None = None) -> TTFont:
     """Steps 1 to 5: from the source font to finished outlines at upem 256."""
-    if use_fontforge and not ffsimplify.available():
-        raise RuntimeError(
-            "FontForge simplification requested but the toolchain is unavailable"
-        )
+    _require(use_fontforge, ffsimplify.available,
+             "FontForge simplification requested but the toolchain is unavailable")
     font = sarasa.subset(sarasa.open_source(), codepoints)
     # The subset drops any codepoint the source lacks, without a word, and
     # `hansans.adopt` only ever intersects its input with what survived - so a
@@ -89,7 +87,8 @@ def clone(font: TTFont) -> TTFont:
 def build_single(codepoints, spec: metrics.FontSpec, *,
                  use_fontforge: bool = True, use_hinting: bool = True,
                  workdir: Path | None = None) -> TTFont:
-    _require_hinting(use_hinting)
+    _require(use_hinting, hint.available,
+             "hinting requested but Chlorophytum is unavailable")
     font = build_outlines(codepoints, use_fontforge=use_fontforge,
                           workdir=workdir)
     if use_hinting:
@@ -107,7 +106,8 @@ def build_pair(codepoints, prop: metrics.FontSpec, mono: metrics.FontSpec, *,
     reads only the outlines, and running it twice would cost twice as long for
     byte-identical results.
     """
-    _require_hinting(use_hinting)
+    _require(use_hinting, hint.available,
+             "hinting requested but Chlorophytum is unavailable")
     font = build_outlines(codepoints, use_fontforge=use_fontforge,
                           workdir=workdir)
     if use_hinting:

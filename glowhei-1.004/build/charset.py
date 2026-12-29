@@ -7,8 +7,6 @@ against anything; the codec *is* the reference implementation of CP936.
 from functools import lru_cache
 
 EXT_A = range(0x3400, 0x4DB6)            # CJK Ext A, 6582 characters
-BOX_DRAWING = range(0x2500, 0x2580)      # box drawing, 128
-BLOCK_ELEMENTS = range(0x2580, 0x25A0)   # block elements, 32
 
 
 def _decode_table(codec: str, hi_range, lo_range) -> set[int]:
@@ -46,8 +44,6 @@ def cp936_codepoints() -> frozenset[int]:
     lo = [b for b in range(0x40, 0xFF) if b != 0x7F]
     return frozenset(_decode_table("cp936", range(0x81, 0xFF), lo))
 
-
-_TABULAR = frozenset(BOX_DRAWING) | frozenset(BLOCK_ELEMENTS)
 
 # Characters the two enumerations above do not both reach, named by hand.
 #
@@ -141,8 +137,8 @@ CJK_SYMBOLS = frozenset({
 CP936_EXTRA = frozenset({EURO}) | NON_ASCII_LATIN | CP936_SYMBOLS | CJK_SYMBOLS
 
 # Box drawing, block elements, and the geometric shapes CP936 carries after
-# them. They are in both builds already - `_TABULAR` names the first two and
-# the codec reaches the rest - so this constant changes no coverage. It names
+# them. They are in both builds already - `TILING_SYMBOLS` names the first two
+# and the codec reaches the rest - so this constant changes no coverage. It names
 # the set `hansans.adopt` is handed, and the source draws most of it half width
 # too: 169 of the 175 the two builds carry, measured on the product.
 #
@@ -211,29 +207,16 @@ def slim() -> frozenset[int]:
     GB2312-80 predates the euro and this build is a strict subset of the full
     one, so `CP936_EXTRA` is added here too and the relation still holds.
     """
-    return gb2312_codepoints() | _TABULAR | CP936_EXTRA
+    return gb2312_codepoints() | TILING_SYMBOLS | CP936_EXTRA
 
 
 @lru_cache(maxsize=None)
 def full() -> frozenset[int]:
     """Full build, GBK/CP936 level. The default product."""
-    return cp936_codepoints() | _TABULAR | CP936_EXTRA
+    return cp936_codepoints() | TILING_SYMBOLS | CP936_EXTRA
 
 
 @lru_cache(maxsize=None)
 def ext_a() -> frozenset[int]:
     """Ext A supplement, shipped as a separate fallback, disjoint from full()."""
     return frozenset(EXT_A) - full()
-
-
-def _is_hanzi(cp: int) -> bool:
-    return 0x4E00 <= cp <= 0x9FA5 or 0x3400 <= cp <= 0x4DB5
-
-
-def summary() -> dict[str, dict[str, int]]:
-    """Glyph composition per build, for verification and size accounting."""
-    out = {}
-    for name, cps in (("slim", slim()), ("full", full()), ("ext_a", ext_a())):
-        han = sum(1 for c in cps if _is_hanzi(c))
-        out[name] = {"total": len(cps), "hanzi": han, "non_hanzi": len(cps) - han}
-    return out

@@ -69,6 +69,7 @@ notice travels in `names.json` with Sarasa's.
 import math
 import urllib.request
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 from fontTools.pens.areaPen import AreaPen
@@ -164,10 +165,6 @@ TARGET_DOUBLE_HALF = 105.0              # two 70 unit bars, 70 apart
 # Recorded rather than fixed, because widening a diagonal means offsetting it
 # along its own normal and that is a different operation from this one.
 
-# cu2qu tolerance, in source units. The outlines are converted at upem 1000 and
-# scaled to 256 afterwards, so this lands at a quarter of a unit in the product:
-# far inside the rounding that follows, and the thirty glyphs are not worth
-# trading shape for bytes over.
 # Half the cell, in source units: the map fixes this offset, so every arm
 # still reaches the edge it has to reach.
 HALF_CELL = 500.0
@@ -398,14 +395,14 @@ def _polygons(glyph_set, name: str) -> list[list[tuple[float, float]]]:
     return out
 
 
-def _area(points) -> float:
+def area(points) -> float:
     n = len(points)
     return abs(sum(points[i][0] * points[(i + 1) % n][1]
                    - points[(i + 1) % n][0] * points[i][1]
                    for i in range(n)) / 2)
 
 
-def _perimeter(points) -> float:
+def perimeter(points) -> float:
     n = len(points)
     return sum(math.dist(points[i], points[(i + 1) % n]) for i in range(n))
 
@@ -414,7 +411,7 @@ def _band_width(points) -> float:
     """Perpendicular width of a straight band: its area over its length."""
     n = len(points)
     longest = max(math.dist(points[i], points[(i + 1) % n]) for i in range(n))
-    return _area(points) / longest if longest else 0.0
+    return area(points) / longest if longest else 0.0
 
 
 def _contour_is_clockwise(contour) -> bool:
@@ -479,10 +476,10 @@ def _thicken_border(polygons, target: float):
     """
     if len(polygons) < 2 or target <= 0:
         return polygons
-    outer = max(polygons, key=_area)
-    inner = min(polygons, key=_area)
-    r_outer = 2 * _area(outer) / _perimeter(outer)
-    r_inner = 2 * _area(inner) / _perimeter(inner)
+    outer = max(polygons, key=area)
+    inner = min(polygons, key=area)
+    r_outer = 2 * area(outer) / perimeter(outer)
+    r_inner = 2 * area(inner) / perimeter(inner)
     if r_outer - r_inner >= target or r_inner <= 0:
         return polygons
     wanted = r_outer - target
@@ -549,7 +546,8 @@ def _ink_span(glyph_set, name: str) -> tuple[float, float]:
     return pen.bounds[0], pen.bounds[2]
 
 
-def _separate_name(font: TTFont, cmap: dict, cp: int, name: str) -> str:
+def _separate_name(font: TTFont, cmap: dict, cp: int, name: str,
+                   taken: set[str]) -> str:
     """Give one codepoint its own glyph name before its outline is replaced.
 
     Sarasa maps U+00B7, U+2022 and U+2027 to one `periodcentered` outline, and
@@ -560,9 +558,10 @@ def _separate_name(font: TTFont, cmap: dict, cp: int, name: str) -> str:
     order = font.getGlyphOrder()
     candidate = f"uni{cp:04X}"
     serial = 1
-    while candidate in order:
+    while candidate in taken:
         candidate = f"uni{cp:04X}.{serial}"
         serial += 1
+    taken.add(candidate)
     for table in font["cmap"].tables:
         if table.cmap.get(cp) == name:
             table.cmap[cp] = candidate
@@ -609,11 +608,16 @@ def adopt(font: TTFont, codepoints, root: Path = WORK) -> list[int]:
     scale = upem / src_upem
     glyph_set = source.getGlyphSet()
     cmap, glyf, hmtx = font.getBestCmap(), font["glyf"], font["hmtx"]
+    # Names still shared by more than one codepoint. A codepoint given its own
+    # name leaves the old one, so the count drops by one for each adoption.
+    shared = Counter(cmap.values())
+    taken = set(font.getGlyphOrder())
     done = []
     for cp in want:
         name = cmap[cp]
-        if list(cmap.values()).count(name) > 1:
-            name = _separate_name(font, cmap, cp, name)
+        if shared[name] > 1:
+            shared[name] -= 1
+            name = _separate_name(font, cmap, cp, name, taken)
         src_name = src_cmap[cp]
         scale_y, shift_y, shift_x = scale, 0.0, 0.0
         stroke_map = None
@@ -651,9 +655,7 @@ def adopt(font: TTFont, codepoints, root: Path = WORK) -> list[int]:
             if not keep_source_seat:
                 lo, hi = _ink_span(glyph_set, src_name)
                 lo, hi = lo * scale, hi * scale
-                if hi - lo >= upem:
-                    pass                # already fills the cell; leave it
-                else:
+                if hi - lo < upem:
                     shift_x = round((upem - (hi - lo)) / 2 - lo)
         transform = (scale, 0, 0, scale_y, shift_x, shift_y)
         if polygons is None:
